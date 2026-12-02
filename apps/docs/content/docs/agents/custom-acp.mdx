@@ -95,6 +95,29 @@ Enabling this setting cannot recover an older session whose agent session
 identity was never recorded. A failed explicit resume remains an error rather
 than silently starting a new agent conversation.
 
+## Work the agent starts on its own
+
+A custom backend's replies, tool calls and thoughts appear while one of your
+messages is running. Output the agent sends after it answered your message, with
+nothing of yours running, appears only when Happier recognizes the agent and the
+work it started.
+
+Happier recognizes [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+(`hermes acp`) by the name it reports when it connects. When Hermes hands a task
+to a background subagent, the reply Hermes writes after the subagent finishes
+appears as its own turn: the session shows as working, then idle. Hermes delivers
+these results only between your messages, so a message you send while a subagent
+runs keeps its own reply.
+
+Permission requests in that turn follow the session's permission setting only
+while it matches the setting your delegations started under; otherwise Happier
+asks you to decide.
+
+Stopping a Hermes message cancels only that message; its background subagents
+keep running and their results still appear. Stopping a turn Hermes started on
+its own ends it in Happier and hides the rest of its reply, while Hermes itself
+finishes that turn. Denying a permission request stops the turn the same way.
+
 ## Authentication
 
 Custom ACP does not imply one single provider-level auth system.

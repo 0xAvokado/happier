@@ -23,13 +23,21 @@ export type AcpProviderTurnSourceHost = Readonly<{
 }>;
 
 export type AcpProviderTurnSource = Readonly<{
-  catchUp(input?: Readonly<{ permissionToolCallId?: string; foregroundActive?: boolean; signal?: AbortSignal }>): Promise<void>;
+  /** `promptAnswered`: the running prompt's response arrived; the host has not finalized that turn yet. */
+  catchUp(input?: Readonly<{
+    permissionToolCallId?: string; foregroundActive?: boolean; promptAnswered?: boolean; signal?: AbortSignal;
+  }>): Promise<void>;
   /**
    * Offer a live, non-replayed ACP update for the active session before generic turn filtering.
    * Returning true transfers it to the source, which must publish it through an admitted continuation sink
    * or hand it back with `releaseClaimedUpdates`.
    */
   claimLiveUpdate?(update: SessionUpdate, context: Readonly<{ foregroundActive: boolean }>): boolean;
+  /**
+   * Stop interrupts only the running turn with ACP `session/cancel`, and ends an open continuation in Happier alone;
+   * work the agent keeps in the background stays with the agent. Without it, Stop closes or reloads the native session.
+   */
+  cancelsPromptOnly?: boolean;
   /** Live provider work can overlap a prompt without identifying which input produced a request. */
   hasUnattributedWork?(): boolean;
   /** Capture live work before the host abandons the prompt's unresolved calls. */

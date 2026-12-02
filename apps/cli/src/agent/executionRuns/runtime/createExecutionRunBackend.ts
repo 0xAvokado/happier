@@ -1,4 +1,5 @@
 import type { AgentBackend, McpServerConfig } from '@/agent/core/AgentBackend';
+import { permissionModeForExecutionRunPolicy } from '@/agent/executionRuns/policy/permissionModeForExecutionRunPolicy';
 import type { AcpPermissionHandler } from '@/agent/acp/AcpBackend';
 import type { AgentPromptPayload } from '@/agent/core/AgentPromptPayload';
 import type { AgentId } from '@happier-dev/agents';
@@ -157,6 +158,7 @@ function createLazyConfiguredAcpExecutionRunBackend(opts: Readonly<{
         launchEnv,
         mcpServers: resolvedMcpServers,
         permissionHandler,
+        permissionMode: permissionModeForExecutionRunPolicy(opts.permissionMode),
       });
       for (const handler of handlers) {
         if (!registeredHandlers.has(handler)) {
