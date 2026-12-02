@@ -867,6 +867,11 @@ export interface AcpBackendOptions {
 
   /** Supplemental native evidence; ACP remains the execution and filesystem owner. */
   providerTurnSource?: AcpProviderTurnSourceFactory;
+  /**
+   * Provider work this ACP peer starts on its own, selected from the agent it reports in `initialize` when neither
+   * `providerTurnSource` nor the launch supplies one (configured backends run arbitrary agents).
+   */
+  providerTurnSourceForAgent?: (agent: Readonly<{ name: string | null; version: string | null }>) => AcpProviderTurnSourceFactory | undefined;
   permissionMode?: PermissionMode;
   getPermissionMode?: () => PermissionMode | null | undefined;
 
@@ -1143,13 +1148,15 @@ export class AcpBackend implements AgentBackend {
   }
 
   /** Admit only evidence read under the same source lifetime that initiated the catch-up. */
-  private async catchUpProviderTurns(permissionToolCallId?: string): Promise<void> {
+  private async catchUpProviderTurns(permissionToolCallId?: string, promptAnswered = false): Promise<void> {
     const source = this.providerSource;
     const lifetime = this.providerSourceLifetime;
     if (!source) return;
     await source.catchUp({
       ...(permissionToolCallId ? { permissionToolCallId } : {}),
+      ...(promptAnswered ? { promptAnswered } : {}),
       foregroundActive: this.isForegroundPromptTurnActive(),
+      promptPending: this.activePromptRpc !== null,
       signal: lifetime?.signal,
     });
     if (source !== this.providerSource || lifetime !== this.providerSourceLifetime || lifetime?.signal.aborted) {
@@ -1168,11 +1175,11 @@ export class AcpBackend implements AgentBackend {
     if (!source?.claimLiveUpdate || this.replayCapture || this.disposed || sessionId !== this.acpSessionId) {
       return updateCandidates;
     }
-    const foregroundActive = this.isForegroundPromptTurnActive();
+    const context = { foregroundActive: this.isForegroundPromptTurnActive(), promptPending: this.activePromptRpc !== null };
     const claimed: SessionUpdate[] = [];
     const unclaimed = updateCandidates.filter((candidate) => {
       if (typeof asRecord(candidate)?.sessionUpdate !== 'string'
-        || !source.claimLiveUpdate?.(candidate as SessionUpdate, { foregroundActive })) return true;
+        || !source.claimLiveUpdate?.(candidate as SessionUpdate, context)) return true;
       claimed.push(candidate as SessionUpdate);
       return false;
     });
@@ -1238,6 +1245,11 @@ export class AcpBackend implements AgentBackend {
    * work then answers only to the background tasks still registered, under the policy each was admitted with.
    */
   rebasePermissionPolicyOnLiveWork(): void {
+    this.recomputeProviderBackgroundPermissionContext();
+  }
+
+  /** The policy every background task still registered was admitted under. */
+  private recomputeProviderBackgroundPermissionContext(): void {
     let live: AcpPermissionCallContext | null = null;
     for (const context of this.providerContinuations.values()) {
       if (context) live = live ? mergeAdmittedPermissionContexts(live, context) : context;
@@ -1302,6 +1314,11 @@ export class AcpBackend implements AgentBackend {
       },
       releaseToolCalls: (ids) => {
         if (current()) for (const id of ids) this.providerToolContexts.delete(id);
+      },
+      releaseContinuations: (ids) => {
+        if (!current()) return;
+        for (const id of ids) this.providerContinuations.delete(id);
+        this.recomputeProviderBackgroundPermissionContext();
       },
       releaseClaimedUpdates: (updates) => {
         if (!current()) return;
@@ -2317,6 +2334,10 @@ export class AcpBackend implements AgentBackend {
     const agentInfo = asRecord(initResponseRecord?.agentInfo);
     this.negotiatedAgentVersion = agentInfo ? getString(agentInfo, 'version') ?? undefined : undefined;
     this.admitInitializedAgent?.({ version: this.negotiatedAgentVersion ?? null });
+    this.spawnedProviderTurnSource ??= this.options.providerTurnSourceForAgent?.({
+      name: agentInfo ? getString(agentInfo, 'name') : null,
+      version: this.negotiatedAgentVersion ?? null,
+    });
     const agentCapabilities = asRecord(initResponseRecord?.agentCapabilities);
     const negotiatedSessionLoadSupport = agentCapabilities?.loadSession === true;
     const negotiatedSessionCapabilities = readAcpNegotiatedSessionCapabilities(agentCapabilities);
@@ -4002,7 +4023,7 @@ export class AcpBackend implements AgentBackend {
       // conforming ACP agent may emit updates and notifications before its prompt RPC resolves.
       this.dispatchedPromptTurnGeneration = turnGeneration;
       const promptPromise = this.connection.peer.prompt(promptRequest).then(async (response) => {
-        await this.catchUpProviderTurns();
+        await this.catchUpProviderTurns(undefined, true);
         return response;
       });
       const activePromptRpc = {
@@ -4689,7 +4710,7 @@ export class AcpBackend implements AgentBackend {
         await this.providerCancellation;
         return;
       }
-      if (this.providerSource) {
+      if (this.providerSource && this.providerSource.cancelsPromptOnly !== true) {
         // Background work outlives the foreground prompt; cancellation owns the whole native session.
         const sessionEnding = options?.sessionEnding === true;
         const cancellation = Promise.resolve().then(() => this.cancelProviderSession(sessionId, sessionEnding));
@@ -4703,6 +4724,10 @@ export class AcpBackend implements AgentBackend {
       }
     }
     this.promptCompletionSettlement = null;
+    if (this.providerTurn) {
+      // A continuation the agent started on its own has no prompt to cancel; it ends here, and its source drops the rest.
+      this.finalizeTurnOutcome({ kind: 'aborted', stopReason: 'cancelled' });
+    }
     if (this.waitingForResponse) {
       this.failPendingResponseWait(makeAbortError('Cancelled by user'));
     } else {
