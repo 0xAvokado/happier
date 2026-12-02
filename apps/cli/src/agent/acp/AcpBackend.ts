@@ -867,6 +867,11 @@ export interface AcpBackendOptions {
 
   /** Supplemental native evidence; ACP remains the execution and filesystem owner. */
   providerTurnSource?: AcpProviderTurnSourceFactory;
+  /**
+   * Provider work this ACP peer starts on its own, selected from the agent it reports in `initialize` when neither
+   * `providerTurnSource` nor the launch supplies one (configured backends run arbitrary agents).
+   */
+  providerTurnSourceForAgent?: (agent: Readonly<{ name: string | null; version: string | null }>) => AcpProviderTurnSourceFactory | undefined;
   permissionMode?: PermissionMode;
   getPermissionMode?: () => PermissionMode | null | undefined;
 
@@ -2317,6 +2322,10 @@ export class AcpBackend implements AgentBackend {
     const agentInfo = asRecord(initResponseRecord?.agentInfo);
     this.negotiatedAgentVersion = agentInfo ? getString(agentInfo, 'version') ?? undefined : undefined;
     this.admitInitializedAgent?.({ version: this.negotiatedAgentVersion ?? null });
+    this.spawnedProviderTurnSource ??= this.options.providerTurnSourceForAgent?.({
+      name: agentInfo ? getString(agentInfo, 'name') : null,
+      version: this.negotiatedAgentVersion ?? null,
+    });
     const agentCapabilities = asRecord(initResponseRecord?.agentCapabilities);
     const negotiatedSessionLoadSupport = agentCapabilities?.loadSession === true;
     const negotiatedSessionCapabilities = readAcpNegotiatedSessionCapabilities(agentCapabilities);
