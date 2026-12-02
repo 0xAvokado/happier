@@ -61,7 +61,6 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
       inputConsumer: params.providerInputConsumer,
     },
     ensureBackend: async () => {
-      const permissionMode = params.getPermissionMode?.() ?? undefined;
       const backend = createConfiguredAcpBackend({
         cwd: params.directory,
         backend: params.backend,
@@ -70,7 +69,7 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
         happierSessionId: params.session.sessionId,
         mcpServers: params.mcpServers,
         permissionHandler: params.permissionHandler,
-        ...(permissionMode ? { permissionMode } : {}),
+        getPermissionMode: params.getPermissionMode,
       });
       activeBackend = backend;
       logger.debug(`[${params.loggerLabel}] Backend created`);
@@ -85,6 +84,7 @@ export function createConfiguredAcpRuntime(params: CreateConfiguredAcpRuntimePar
         happierSessionId: params.session.sessionId,
         mcpServers: params.mcpServers,
         permissionHandler: params.permissionHandler,
+        getPermissionMode: params.getPermissionMode,
       });
     },
   });

@@ -55,6 +55,7 @@ export interface CreateAcpBackendOptions {
   /** Optional permission handler for tool approval */
   permissionHandler?: AcpPermissionHandler;
   providerTurnSource?: AcpBackendOptions['providerTurnSource'];
+  providerTurnSourceForAgent?: AcpBackendOptions['providerTurnSourceForAgent'];
   permissionMode?: AcpBackendOptions['permissionMode'];
   getPermissionMode?: AcpBackendOptions['getPermissionMode'];
 
@@ -120,6 +121,7 @@ export function createAcpBackend(options: CreateAcpBackendOptions): AcpBackend {
     mcpServers: options.mcpServers,
     permissionHandler: options.permissionHandler,
     providerTurnSource: options.providerTurnSource,
+    providerTurnSourceForAgent: options.providerTurnSourceForAgent,
     permissionMode: options.permissionMode,
     getPermissionMode: options.getPermissionMode,
     transportHandler: options.transportHandler ?? new DefaultTransport(options.agentName),

@@ -728,6 +728,7 @@ describe('createAgyBackgroundContinuationSource while the host refuses admission
       registerContinuation: vi.fn(() => true),
       beginContinuation: vi.fn(() => null),
       releaseToolCalls: vi.fn(),
+      releaseContinuations: vi.fn(),
       releaseClaimedUpdates: (updates) => { released.push(...updates); },
       fail: vi.fn(),
     };
@@ -768,7 +769,7 @@ describe('createAgyBackgroundContinuationSource while the host refuses admission
       sessionId: SESSION_ID, cwd: '/', env: {}, signal: new AbortController().signal,
       registerContinuation: () => true,
       beginContinuation: () => ({ update: async () => {}, finish }),
-      releaseToolCalls() {}, releaseClaimedUpdates() {}, fail: vi.fn(),
+      releaseToolCalls() {}, releaseContinuations() {}, releaseClaimedUpdates() {}, fail: vi.fn(),
     };
     const source = await createAgyBackgroundContinuationSource({ generationSettleMs: 20, stallMs: 100 })(host);
     try {

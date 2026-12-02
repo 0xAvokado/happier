@@ -189,6 +189,7 @@ describe('createExecutionRunBackend (configured ACP)', () => {
         github: { command: 'github-mcp', args: ['--stdio'] },
       },
       permissionHandler: expect.any(Object),
+      permissionMode: 'read-only',
     });
   });
 
